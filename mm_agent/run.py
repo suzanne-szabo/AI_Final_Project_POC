@@ -63,6 +63,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--student-style", choices=("clear", "terse", "hedging", "mixed"), default=None,
                         help="LLM students only (D35): how they talk; 'mixed' picks one per student from the seed")
     parser.add_argument("--max-probes", type=int, default=10)
+    parser.add_argument("--no-support-guard", action="store_true",
+                        help="turn off the D39 support guard (the HW-12 stopping rule), for comparison")
+    parser.add_argument("--support-confidence", type=int, default=3, choices=(1, 2, 3, 4, 5),
+                        help="D39: the confidence rating that counts as strong evidence (default 3)")
     parser.add_argument("--skip-planted", nargs="+", default=[], metavar="ID",
                         help="skip students whose planted profile contains any of these misconception ids; the "
                              "others keep their ids and profiles (D37)")
@@ -144,7 +148,8 @@ def summary_markdown(title: str, header: str, summary: dict) -> str:
 
 def run(args, argv: list[str]) -> int:
     started = datetime.now()
-    config = Config(max_probes=args.max_probes, use_confidence=not args.no_use_confidence)
+    config = Config(max_probes=args.max_probes, use_confidence=not args.no_use_confidence,
+                    support_min_confidence=None if args.no_support_guard else args.support_confidence)
     out = args.out or ROOT / "runs" / f"week2-{started:%Y-%m-%d_%H%M}"
     out.mkdir(parents=True, exist_ok=True)
     bank = ExplanationBank.load(BANK_PATH)

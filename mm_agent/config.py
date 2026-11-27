@@ -38,6 +38,12 @@ class Config:
     interpreter_sensitivity: float = 0.85  # D13
     interpreter_false_alarm: float = 0.05  # D13
     rank_k: int = 3
+    # D39 support guard (two-sided): the agent may be certain that a misconception is present only after
+    # a confident answer (rating at or above this value) matched its key or an informative explanation
+    # showed it, and certain that it is absent only after a confident answer to one of its probes did
+    # not match its key or an informative explanation was scored against it without showing it.
+    # None turns the guard off (the HW-12 stopping rule).
+    support_min_confidence: int | None = 3
 
     def as_dict(self) -> dict:
         """All fields, JSON-ready (rating keys become strings, as json.dumps would make them)."""

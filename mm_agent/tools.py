@@ -108,7 +108,7 @@ def rounded(marginals: dict[str, float]) -> dict[str, float]:
 
 
 def _confident(session) -> bool:
-    return session.belief.is_confident(session.config.low, session.config.high)
+    return session.is_certain()  # D39: includes the support guard
 
 
 # --- executors (approved calls only) -----------------------------------------------------------------
@@ -142,9 +142,18 @@ def ask_probe(session, args: AskProbeArgs) -> dict:
     session.asked.append(probe.id)
     session.answers[probe.id] = response
     session.last_probe = probe.id
+    matches = answer_matches(probe, classified)
+    threshold = config.support_min_confidence
+    strong = threshold is not None and (response.confidence is None or not config.use_confidence
+                                        or response.confidence >= threshold)
+    if strong and matches[0] != "unexpected":
+        # D39: a confident answer is strong evidence for the misconceptions whose key it matches and
+        # against the probe's other misconceptions
+        session.support.update(m for m in matches if m in probe.keys)
+        session.support_absent.update(m for m in probe.keys if m not in matches)
     return {"probe_id": probe.id, "code": probe.code, "answer": response.answer,
             "confidence": response.confidence, "classified": classified,
-            "answer_matches": answer_matches(probe, classified),
+            "answer_matches": matches,
             "marginals": rounded(session.belief.marginals()),
             "probes_remaining": session.probes_remaining(), "confident": _confident(session)}
 
@@ -178,6 +187,8 @@ def ask_explanation(session, args: AskExplanationArgs) -> dict:
     if updated:
         session.belief.update_explanation(probe, applied, config.interpreter_sensitivity,
                                           config.interpreter_false_alarm, scope=scored)
+        session.support.update(applied)  # D39: an informative explanation that shows the misconception
+        session.support_absent.update(m for m in scored if m not in applied)  # ... or is scored against it
     session.explained.add(probe.id)
     data = {"probe_id": probe.id, "explanation": text, "interpreter_valid": valid,
             "informative": informative, "belief_updated": updated, "scored": scored, "labels": labels,

@@ -72,7 +72,7 @@ def _run_policy_session(student, decider, config, interpreter, session_id, seed,
         if (decider == "eig_explain" and obs.accepted and obs.data["answer_matches"] != ["correct"]
                 and len(session.explained) < config.max_explanations):
             controller.handle("ask_explanation", {})
-        done = (session.belief.is_confident(config.low, config.high)
+        done = (session.is_certain()
                 or len(session.asked) >= config.max_probes or not session.unasked())
         if done or controller.check_terminal() is not None:
             break

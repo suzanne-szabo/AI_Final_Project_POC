@@ -92,3 +92,8 @@ interviewer as the `ToolMessage` content (JSON, `sort_keys=True`):
 ```
 
 Rejection messages state what was wrong and what is allowed, with the actual numbers (HW-09 D23 lesson).
+
+
+## D39 support guard (added 2026-11-27)
+
+`Session.is_certain()` replaces `belief.is_confident(low, high)` everywhere the stopping rule is used (`submit_diagnosis` acceptance and outcome, the P7 check, the policy deciders' stop, the status message and the `confident` field). It also requires `Session.unsupported()` to be empty: no misconception may be at or above `high` without being in `support`, or at or below `low` without being in `support_absent`. `ask_probe` adds strong evidence when the rating is at least `config.support_min_confidence` (or there is no rating): the matched misconceptions go to `support` and the probe's other misconceptions to `support_absent`; an unexpected answer adds nothing. `ask_explanation`, when it updates the belief, adds the applied labels to `support` and the other scored misconceptions to `support_absent`. With `support_min_confidence=None` the rule is exactly the HW-12 rule. The P7 rejection message and the status line name the misconceptions settled only by low-confidence answers.

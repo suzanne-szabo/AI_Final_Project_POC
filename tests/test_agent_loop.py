@@ -12,7 +12,7 @@ from mm_agent.tools import tool_definitions
 from tests.fakes import ScriptedChatModel, reply, tool_call
 
 F2 = "F2_PARAM_LINKED"
-LOOSE = Config(low=0.25, high=0.75)
+LOOSE = Config(low=0.25, high=0.75, support_min_confidence=None)  # stopping-rule mechanics without the D39 guard
 
 
 class FixedInterpreter:

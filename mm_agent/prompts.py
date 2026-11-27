@@ -64,13 +64,18 @@ def status_message(session, controller) -> str:
              f"Probes used {len(session.asked)} of {config.max_probes}. "
              f"Explanations used {len(session.explained)} of {config.max_explanations}."]
     marginals = session.belief.marginals()
-    if session.belief.is_confident(config.low, config.high):
+    if session.is_certain():
         lines.append("Belief confident: yes.")
     else:
         uncertain = sorted(((m, p) for m, p in marginals.items() if config.low < p < config.high),
                            key=lambda pair: -pair[1])
-        lines.append(f"Belief confident: no. Uncertain (between {config.low:.2f} and {config.high:.2f}): "
-                     + ", ".join(f"{m} {p:.2f}" for m, p in uncertain) + ".")
+        line = (f"Belief confident: no. Uncertain (between {config.low:.2f} and {config.high:.2f}): "
+                + ", ".join(f"{m} {p:.2f}" for m, p in uncertain) + ".")
+        unsupported = session.unsupported()
+        if unsupported:  # D39
+            line += (" Settled only by low-confidence answers (needs a confident answer to one of its probes "
+                     "or an explanation): " + ", ".join(unsupported) + ".")
+        lines.append(line)
     if session.last_probe is None:
         lines.append("Last probe: none.")
     else:

@@ -14,7 +14,7 @@ from mm_agent.tools import SCHEMAS, tool_definitions
 
 F2 = "F2_PARAM_LINKED"
 A1 = "A1_LINKED"
-LOOSE = Config(low=0.25, high=0.75)      # the prior (0.2) already counts as confident
+LOOSE = Config(low=0.25, high=0.75, support_min_confidence=None)  # the prior (0.2) already counts as confident; no D39 guard
 
 
 class FixedInterpreter:
@@ -146,6 +146,42 @@ def test_no_label_explanation_after_a_key_answer_counts_against_that_misconcepti
     assert session.belief.marginals()[F2] < before
 
 
+def test_d39_low_confidence_answer_cannot_settle_absence():
+    """D39: a correct answer with confidence below the threshold lowers F2 but does not let the agent be
+    certain F2 is absent; a confident correct answer does."""
+    cfg = Config(low=0.25, high=0.75)                    # prior 0.2 is already below low
+    session, c = make(student(P07=Response("5", 1)), config=cfg)
+    assert "F2_PARAM_LINKED" in session.unsupported() and not session.is_certain()
+    c.handle("ask_probe", {"probe_id": "P07", "reason": "r"})
+    assert "F2_PARAM_LINKED" not in session.support_absent
+    s2, c2 = make(student(P07=Response("5", 3)), config=cfg)
+    c2.handle("ask_probe", {"probe_id": "P07", "reason": "r"})
+    assert "F2_PARAM_LINKED" in s2.support_absent
+
+
+def test_d39_present_needs_a_confident_key_answer_or_a_labeled_explanation():
+    cfg = Config()
+    s, c = make(student(P07=Response("6", 2), P15=Response("6 6", 2)), FixedInterpreter(ev([])), config=cfg)
+    c.handle("ask_probe", {"probe_id": "P07", "reason": "r"})
+    c.handle("ask_probe", {"probe_id": "P15", "reason": "r"})
+    assert "F2_PARAM_LINKED" not in s.support
+    s2, c2 = make(student(P07=Response("6", 2)), FixedInterpreter(ev([F2])), config=cfg)
+    c2.handle("ask_probe", {"probe_id": "P07", "reason": "r"})
+    c2.handle("ask_explanation", {})
+    assert "F2_PARAM_LINKED" in s2.support
+
+
+def test_d39_submit_rejected_while_a_misconception_is_settled_only_by_low_confidence():
+    session, c = make(config=Config(low=0.25, high=0.75))
+    obs = c.handle("submit_diagnosis", {})
+    assert not obs.accepted and obs.policy == "P7" and "Settled only by low-confidence answers" in obs.message
+
+
+def test_d39_guard_off_restores_the_hw12_rule():
+    session, c = make(config=Config(low=0.25, high=0.75, support_min_confidence=None))
+    assert session.unsupported() == [] and session.is_certain()
+
+
 # --- policies ----------------------------------------------------------------------------------
 
 def assert_rejected(c, session, tool, args, policy):
@@ -270,7 +306,7 @@ def test_step_limit_and_submit_on_last_step_counts():
     c.begin_step()
     c.handle("rank_probes", {})
     assert c.check_terminal().reason == "STEP_LIMIT"
-    s2, c2 = make(config=Config(max_steps=1, low=0.25, high=0.75), actor="model")
+    s2, c2 = make(config=Config(max_steps=1, low=0.25, high=0.75, support_min_confidence=None), actor="model")
     c2.begin_step()
     c2.handle("submit_diagnosis", {})
     assert c2.check_terminal().reason == "DIAGNOSED"

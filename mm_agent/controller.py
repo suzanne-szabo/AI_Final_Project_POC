@@ -217,13 +217,16 @@ class Controller:
                 reason = "explanations are not available in this session"
             if reason:
                 return self._reject(tool, raw_args, "P6", f"Cannot ask for an explanation: {reason}.")
-        if tool == "submit_diagnosis" and not session.belief.is_confident(config.low, config.high):
+        if tool == "submit_diagnosis" and not session.is_certain():
             remaining = session.probes_remaining()
             if remaining > 0:
                 uncertain = sum(config.low < p < config.high for p in session.belief.marginals().values())
+                unsupported = session.unsupported()
+                detail = (f" Settled only by low-confidence answers: {', '.join(unsupported)}; ask another probe "
+                          f"that targets it or ask for an explanation." if unsupported else "")
                 return self._reject(tool, raw_args, "P7", f"Not confident yet: {uncertain} misconceptions are "
-                                    f"between {config.low} and {config.high}, and {remaining} probes remain. "
-                                    f"Ask more probes first.")
+                                    f"between {config.low} and {config.high}, and {remaining} probes remain."
+                                    f"{detail} Ask more probes first.")
         return Approval(tool, args, raw_args)
 
     def execute(self, approval: Approval) -> Observation:

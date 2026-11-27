@@ -30,6 +30,8 @@ class Session:
     explained: set[str] = field(default_factory=set)
     estimate: dict | None = None
     outcome: str | None = None  # "DIAGNOSED" or "BUDGET" once submit_diagnosis is accepted
+    support: set[str] = field(default_factory=set)  # D39: strong evidence that the misconception is held
+    support_absent: set[str] = field(default_factory=set)  # D39: strong evidence that it is not held
 
     @classmethod
     def new(cls, student, interpreter, config: Config, session_id: str, decider: str,
@@ -39,6 +41,19 @@ class Session:
         return cls(student=student, interpreter=interpreter, config=config,
                    belief=Belief(config.prior, config.model_slip), session_id=session_id,
                    decider=decider, models=names, seed=seed)
+
+    def unsupported(self) -> list[str]:
+        """D39: misconceptions the belief is certain about (present or absent) without strong evidence."""
+        if self.config.support_min_confidence is None:
+            return []
+        low, high = self.config.low, self.config.high
+        return [m for m, p in self.belief.marginals().items()
+                if (p >= high and m not in self.support) or (p <= low and m not in self.support_absent)]
+
+    def is_certain(self) -> bool:
+        """The stopping rule: every marginal is outside (low, high), and (D39) every misconception the
+        agent would report as present rests on at least one strong piece of evidence."""
+        return self.belief.is_confident(self.config.low, self.config.high) and not self.unsupported()
 
     def unasked(self) -> list:
         """Probes not yet asked, in bank order."""
